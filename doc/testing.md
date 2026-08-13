@@ -22,59 +22,56 @@ All cycle data, beamline requests, and user unavailability ranges are isolated i
 To modify experiment details, add new user groups, or adjust unavailability dates, edit the corresponding generator function inside `problem_generator.py`:
 - `generate_summer_2026_problem()` (May/June 2026 cycle on ZOOM)
 - `generate_autumn_2026_problem()` (September/October 2026 cycle on ZOOM)
+- `generate_late_2026_problem()` (November/December 2026 First Cycle, static estimate, maintenance Dec 2)
+- `generate_early_2027_problem()` (February/March 2027 Second Cycle, static estimate, maintenance Feb 17 & Mar 10)
+- `generate_unified_2026_2027_problem()` (Globally optimized unified scheduling space for both cycles)
 
 ---
 
 ## 3. Executing the Scheduler Scripts
 
-The repository contains two script entrypoints representing different optimization parameters and cycle configs.
+### A. Run Late 2026 and Early 2027 Cycles (`run_new_cycles.py`)
+This runner script is specifically configured to load and solve both of the new cycles extracted from the Excel spreadsheet. It supports three modes of execution:
 
-### A. Summer 2026 Cycle Config (`OR_Tool_scheduler.py`)
-This script executes the Summer cycle.
-- **To Run**:
-  ```bash
-  python OR_Tool_scheduler.py
-  ```
-- **Key Characteristics**:
-  - Focuses on high-scheduling presence (`UNSCHED_PENALTY = 1000`).
-  - No penalties for starting experiments on weekends.
-  - Loads data via `generate_summer_2026_problem()`.
+1. **Globally Optimized Unified Schedule** (Recommended):
+   Solves both cycles together. Dynamically places the 8 flexible experiments (`DR`, `LP`, `GE`, `SJ`, `GS`, `BH`, `CJ`, `TO`) in whichever cycle is most optimal to balance staff workloads, cluster sample environments, and minimize scheduling holes. Enforces a strict block-out for the transition gap (Dec 14 – Feb 2).
+   ```bash
+   python run_new_cycles.py unified
+   ```
 
-### B. Autumn 2026 Cycle Config (`OR_Tool_scheduler_Autumn2026_ZOOM.py`)
-This script executes the Autumn cycle.
-- **To Run**:
-  ```bash
-  python OR_Tool_scheduler_Autumn2026_ZOOM.py
-  ```
-- **Key Characteristics**:
-  - Employs a lower unscheduled penalty (`UNSCHED_PENALTY = 10`).
-  - Actively penalizes starting an experiment on Saturdays/Sundays (`WEEKEND_START_PENALTY = 100`).
-  - Loads data via `generate_autumn_2026_problem()`.
+2. **Static Estimate - Late 2026 Cycle Only**:
+   Solves just the first cycle statically.
+   ```bash
+   python run_new_cycles.py late
+   ```
 
-### Understanding Solver Outputs
+3. **Static Estimate - Early 2027 Cycle Only**:
+   Solves just the second cycle statically.
+   ```bash
+   python run_new_cycles.py early
+   ```
+
+4. **Run All Three Sequentially**:
+   ```bash
+   python run_new_cycles.py all
+   ```
+
+---
+
+## 4. Understanding Solver Outputs
 
 A successful execution will print the solver's termination status followed by the assigned schedule:
 
 ```text
 Status: OPTIMAL
 Beamtime(id=1, env=None, lc=SANS, ug=Maintenance Day, inst=ZOOM, dur=7) -> 2026-09-18 .. 2026-09-24 (Friday .. Thursday)
-Beamtime(id=2, env=SC, lc=LC2, ug=Draper, inst=ZOOM, dur=3) -> 2026-09-29 .. 2026-10-01 (Tuesday .. Thursday)
 ...
-Beamtime(id=7, env=SC, lc=LCP, ug=Shirshova, inst=ZOOM, dur=3) -> 2026-10-02 .. 2026-10-04 (Friday .. Sunday)
-Beamtime(id=8, env=SC, lc=JD, ug=Gilbert, inst=ZOOM, dur=3) -> 2026-10-05 .. 2026-10-07 (Monday .. Wednesday)
-```
-
-- **Status**:
-  - `OPTIMAL`: The solver found the mathematically best schedule satisfying all constraints.
-  - `FEASIBLE`: A valid schedule was found, but the solver was interrupted (e.g. by timeout) before confirming it is the absolute best.
-  - `INFEASIBLE` / `No solution found.`: The hard constraints are mutually exclusive; no valid schedule exists under these conditions.
-- **`NOT SCHEDULED` Warnings**:
   If a beamtime has no valid slots due to conflicts/unavailability, it will output:
   `Warning: Beamtime <id> (<group>) has NO available slots - will be unscheduled`
 
 ---
 
-## 4. Running Automated Tests
+## 5. Running Automated Tests
 
 The test suite validates the correctness of the mathematical formulation, proving that individual constraints and objectives act as intended under both wrapper endpoints.
 
@@ -103,7 +100,7 @@ The test suite contains **10 unit tests** which set up isolated micro-problems t
 
 ---
 
-## 5. Writing New Tests
+## 6. Writing New Tests
 
 When adding new constraints or objectives:
 1. Open `test_contraints_ortools.py`.
