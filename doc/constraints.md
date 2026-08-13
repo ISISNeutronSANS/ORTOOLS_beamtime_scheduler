@@ -29,18 +29,46 @@ $$\forall i, \quad \forall t \in [\text{start}_i, \, \text{end}_i - 1], \quad (\
 
 ---
 
+### Advanced Hard Constraints
+
+#### D. Sliding-Window Recovery Days (`recovery_window > 0`)
+To prevent instrument fatigue and allow regular calibration and hardware cooldown, we require at least one completely free recovery day (no user experiments running) within any sliding window of $W$ consecutive days (e.g., $W = 10$).
+
+1. **Daily Active State Definition**:
+   For each day $t \in [0, N-1]$, we define a boolean variable $\text{active\_on\_day}_{i,t}$ indicating if user experiment $i$ covers day $t$:
+   $$\text{active\_on\_day}_{i,t} = 1 \iff \text{present}_i = 1 \land \text{start}_i \le t \land t < \text{end}_i$$
+2. **Instrument Active State**:
+   A day $t$ is active ($\text{day\_is\_active}_t = 1$) if at least one user experiment (excluding Maintenance Days) is running on that day. This is modeled using logical max-equality (equivalent to a logical OR):
+   $$\text{day\_is\_active}_t = \max_{i \in \text{user\_experiments}} (\text{active\_on\_day}_{i,t})$$
+3. **Sliding Window Constraint**:
+   For every sliding window of size $W$, the sum of active days cannot exceed $W - 1$ (guaranteeing at least one free day):
+   $$\forall t \in [0, N - W], \quad \sum_{k=0}^{W-1} \text{day\_is\_active}_{t+k} \le W - 1$$
+
+#### E. Weekend Setup-Change Prohibition (`no_weekend_setup_change = True`)
+Changing sample environments (e.g., switching from a 7T magnet to a Rheometer) requires specialized engineering support and calibration, which should not occur over weekends.
+
+1. **Back-to-Back Transition Event**:
+   For any two user experiments $i$ and $j$ on the same instrument with different sample environments ($\text{env}_i \neq \text{env}_j$):
+   $$\text{b2b}_{i,j} = 1 \iff \text{present}_i = 1 \land \text{present}_j = 1 \land \text{end}_i = \text{start}_j$$
+2. **Weekend Exclusion**:
+   If $\text{b2b}_{i,j} = 1$, the transition day (which is $\text{start}_j$) cannot fall on any Saturday or Sunday:
+   $$\forall s \in \{\text{Saturdays}, \text{Sundays}\}, \quad \text{start}_j \neq s \quad \text{OnlyEnforceIf}(\text{b2b}_{i,j})$$
+
+---
+
 ## 2. Multi-Objective Optimization (Soft Objectives)
 
 When multiple feasible schedules exist, the solver minimizes a total cost function composed of several soft objectives. Weights differ between the Summer and Autumn configurations.
 
 ### Weights & Parameters Comparison
 
-| Parameter | Description | Summer 2026 Weight | Autumn 2026 Weight |
-| :--- | :--- | :--- | :--- |
-| `UNSCHED_PENALTY` | Cost for failing to schedule a requested beamtime | `1000` | `10` |
-| `WEEKEND_START_PENALTY` | Cost for starting an experiment on a weekend day | `0` (Disabled) | `100` |
-| `MED_W` | Medium weight (Weekend reward / Desired starts) | `10` | `1` |
-| `SOFT_W` | Soft weight (Compactness / Setup far penalties) | `1` | `1` |
+| Parameter | Description | Summer 2026 Weight | Autumn 2026 Weight | Unified Excel Weight |
+| :--- | :--- | :--- | :--- | :--- |
+| `UNSCHED_PENALTY` | Cost for failing to schedule a requested beamtime | `1000` | `10` | `1000` |
+| `WEEKEND_START_PENALTY` | Cost for starting an experiment on a weekend day | `0` | `100` | `0` |
+| `MED_W` | Medium weight (Weekend reward / Desired starts) | `10` | `1` | `10` |
+| `SOFT_W` | Soft weight (Compactness / Setup far penalties) | `1` | `1` | `1` |
+| `earliness_w` | Preference to pull experiments to earlier dates | `0` (Disabled) | `0` (Disabled) | `1` (Tie-breaker) |
 
 ---
 
@@ -62,15 +90,6 @@ To solve this, we define presence-aware **Adjusted Start Variables**:
 $$\text{adj\_min}_i = \begin{cases} \text{start}_i & \text{if } \text{present}_i = 1 \\ N & \text{if } \text{present}_i = 0 \end{cases}$$
 $$\text{adj\_max}_i = \begin{cases} \text{start}_i & \text{if } \text{present}_i = 1 \\ -N & \text{if } \text{present}_i = 0 \end{cases}$$
 *(where $N$ is the total number of timeslots in the cycle).*
-
-#### Enforcing Presence-Aware Extremes in CP-SAT:
-```python
-model.Add(adj_min == start_vars[i]).OnlyEnforceIf(present_vars[i])
-model.Add(adj_min == n_slots).OnlyEnforceIf(present_vars[i].Not())
-
-model.Add(adj_max == start_vars[i]).OnlyEnforceIf(present_vars[i])
-model.Add(adj_max == -n_slots).OnlyEnforceIf(present_vars[i].Not())
-```
 
 #### Compactness Penalty Formulation:
 For a group of beamtimes $\mathcal{G}_{u,k}$ belonging to user group $u$ on instrument $k$:
@@ -101,29 +120,23 @@ For a group of beamtimes $\mathcal{E}_{e,k}$ utilizing sample environment $e$ on
 
 ---
 
-### D. Weekend Adjacency Reward
-Running the same sample environments over the weekend maximizes beam utilization.
-For a group $\mathcal{G}_{u,k}$, if they overlap a Saturday, Sunday, or Friday, and are tightly packed ($\text{span} \le 1$), the scheduler rewards this layout:
-$$\text{weekend\_reward}_{u,k} = 1 \iff (\text{span} \le 1) \land (\exists i \in \mathcal{G}_{u,k} \text{ overlapping weekend})$$
-$$\text{Objective Benefit} = - \text{MED\_W} \times \text{weekend\_reward}_{u,k}$$
+### D. Setup-Change Recovery Buffer (`gap_between_diff_env = True`)
+While we want to group identical sample environments together back-to-back, we highly prefer to have a **free recovery day** or Maintenance Day between **different** sample environments to give engineers ample time to physically swap and calibrate equipment.
+
+For any two user experiments $i$ and $j$ on the same instrument utilizing different environments ($\text{env}_i \neq \text{env}_j$):
+1. We compute the back-to-back boolean variable:
+   $$\text{b2b}_{i,j} = 1 \iff \text{present}_i = 1 \land \text{present}_j = 1 \land \text{end}_i = \text{start}_j$$
+2. If they are scheduled back-to-back, a soft penalty is applied:
+   $$\text{Cost}_{\text{setup\_change}} = \sum_{i, j \text{ with diff env}} \text{SOFT\_W} \times \text{b2b}_{i,j}$$
+This soft penalty penalizes consecutive touchpoints of different environments, effectively driving the solver to place recovery days exactly during setup transitions.
 
 ---
 
-### E. Weekend Start Penalty (Autumn 2026 ZOOM Only)
-Starting a new experiment on a Saturday or Sunday is highly discouraged due to limited weekend technical support and staffing constraints.
-1. The solver identifies timeslots corresponding to Saturdays and Sundays:
-   $$\mathcal{W} = \{ s \mid \text{day}(s) \in \{\text{Saturday}, \text{Sunday}\} \}$$
-2. For each beamtime $i$, a boolean variable $\text{starts\_weekend}_i$ is mapped using `AddAllowedAssignments`:
-   $$\text{starts\_weekend}_i = 1 \iff \text{present}_i = 1 \land \text{start}_i \in \mathcal{W}$$
-3. This is penalized heavily in the objective function:
-   $$\text{Cost}_{\text{weekend\_start}} = \sum_{i} \text{WEEKEND\_START\_PENALTY} \times \text{starts\_weekend}_i$$
+### E. Earliness Preference and Objective Scaling (`earliness_w > 0`)
+To make the schedule denser in earlier dates and thinner in the future, we add a soft preference to minimize the start timeslots of all scheduled experiments.
 
----
+To ensure earliness acts strictly as a **secondary tie-breaker** and never overrules more important rules (such as scheduling presence, compactness, or environment grouping), we scale all existing objective terms by a factor of 10:
 
-## 4. Total Cost Minimization
+$$\text{Minimize} \quad 10 \times \left( \text{Cost}_{\text{miss}} + \text{Cost}_{\text{compact}} + \text{Cost}_{\text{env}} + \text{Cost}_{\text{setup\_change}} - \text{Cost}_{\text{weekend\_reward}} \right) + \sum_{i} \text{earliness\_w} \times \text{start\_vars}[i]$$
 
-The complete objective function minimized by the CP-SAT solver is:
-
-$$\text{Minimize} \quad \text{Cost}_{\text{miss}} + \text{Cost}_{\text{compact}} + \text{Cost}_{\text{env}} + \text{Cost}_{\text{weekend\_start}} - \text{Cost}_{\text{weekend\_reward}} - \text{Cost}_{\text{desired\_start}}$$
-
-To learn how to execute the solver scripts and run the regression tests, see the **[Execution & Testing Guide](./testing.md)**.
+This mathematical layout guarantees that the solver will never break up a clustered environment or unschedule an experiment just to make it run earlier. But when multiple optimal configurations are possible, it pulls them as early as possible.

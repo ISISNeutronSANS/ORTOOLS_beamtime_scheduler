@@ -9,7 +9,11 @@ def solve_with_ortools(
     unsched_penalty: int = 1000,
     weekend_start_penalty: int = 0,
     med_w: int = 10,
-    soft_w: int = 1
+    soft_w: int = 1,
+    recovery_window: int = 0,
+    earliness_w: int = 0,
+    gap_between_diff_env: bool = False,
+    no_weekend_setup_change: bool = False
 ):
     model = cp_model.CpModel()
 
@@ -19,6 +23,9 @@ def solve_with_ortools(
 
     n_slots = len(timeslots)
     n_beam = len(beamtimes)
+
+    # Scale factor for objective terms to allow earliness to act as a secondary preference (tie-breaker)
+    SCALE = 10 if earliness_w > 0 else 1
 
     # Map date -> slot index
     date_to_slot: Dict[date, int] = {ts.day: ts.id for ts in timeslots}
@@ -269,9 +276,166 @@ def solve_with_ortools(
         model.Add(span <= SPAN_THRESHOLD).OnlyEnforceIf(far.Not())
         obj_terms.append(soft_w * far)
 
+    # ---------- Recovery Window Constraint (at least one free day every W days) ----------
+    if recovery_window > 0:
+        day_is_active_vars = []
+        for t in range(n_slots):
+            active_vars = []
+            for i, bt in enumerate(beamtimes):
+                if bt.user_group == "Maintenance Day":
+                    continue
+                
+                allowed = allowed_slots_per_beam[i]
+                dur = max(1, bt.duration_days)
+                possible_starts = [s for s in allowed if s <= t and s >= t - dur + 1]
+                if possible_starts:
+                    start_in_range = model.NewBoolVar(f"start_in_range_{bt.id}_{t}")
+                    model.AddAllowedAssignments([start_vars[i], start_in_range], [[s, 1 if s in possible_starts else 0] for s in allowed])
+                    
+                    active_var = model.NewBoolVar(f"active_{bt.id}_on_day_{t}")
+                    model.Add(active_var <= start_in_range)
+                    model.Add(active_var <= present_vars[i])
+                    model.Add(active_var >= start_in_range + present_vars[i] - 1)
+                    active_vars.append(active_var)
+            
+            day_is_active = model.NewBoolVar(f"day_is_active_{t}")
+            if active_vars:
+                model.AddMaxEquality(day_is_active, active_vars)
+            else:
+                model.Add(day_is_active == 0)
+            day_is_active_vars.append(day_is_active)
+            
+        for t in range(n_slots - recovery_window + 1):
+            model.Add(sum(day_is_active_vars[t + k] for k in range(recovery_window)) <= recovery_window - 1)
+
+    # ---------- Back-to-Back Different Environments Penalty ----------
+    if gap_between_diff_env:
+        for i, bt_i in enumerate(beamtimes):
+            if bt_i.user_group == "Maintenance Day":
+                continue
+            for j in range(i + 1, n_beam):
+                bt_j = beamtimes[j]
+                if bt_j.user_group == "Maintenance Day":
+                    continue
+                if bt_i.instrument.id != bt_j.instrument.id:
+                    continue
+                if bt_i.environment == bt_j.environment:
+                    continue # Same environment, no penalty!
+                
+                # Penalize if end_i == start_j
+                diff = model.NewIntVar(-n_slots, n_slots, f"diff_{bt_i.id}_{bt_j.id}")
+                model.Add(diff == start_vars[j] - (start_vars[i] + max(1, bt_i.duration_days)))
+                
+                is_zero = model.NewBoolVar(f"is_zero_{bt_i.id}_{bt_j.id}")
+                model.Add(diff == 0).OnlyEnforceIf(is_zero)
+                
+                diff_neg = model.NewBoolVar(f"diff_neg_{bt_i.id}_{bt_j.id}")
+                diff_pos = model.NewBoolVar(f"diff_pos_{bt_i.id}_{bt_j.id}")
+                model.Add(diff <= -1).OnlyEnforceIf(diff_neg)
+                model.Add(diff >= 1).OnlyEnforceIf(diff_pos)
+                model.Add(diff_neg + diff_pos == is_zero.Not())
+                
+                b2b_i_j = model.NewBoolVar(f"b2b_{bt_i.id}_{bt_j.id}")
+                model.Add(b2b_i_j <= is_zero)
+                model.Add(b2b_i_j <= present_vars[i])
+                model.Add(b2b_i_j <= present_vars[j])
+                model.Add(b2b_i_j >= is_zero + present_vars[i] + present_vars[j] - 2)
+                
+                obj_terms.append(soft_w * b2b_i_j)
+                
+                # Penalize if end_j == start_i
+                diff_rev = model.NewIntVar(-n_slots, n_slots, f"diff_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(diff_rev == start_vars[i] - (start_vars[j] + max(1, bt_j.duration_days)))
+                
+                is_zero_rev = model.NewBoolVar(f"is_zero_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(diff_rev == 0).OnlyEnforceIf(is_zero_rev)
+                
+                diff_neg_rev = model.NewBoolVar(f"diff_neg_rev_{bt_i.id}_{bt_j.id}")
+                diff_pos_rev = model.NewBoolVar(f"diff_pos_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(diff_rev <= -1).OnlyEnforceIf(diff_neg_rev)
+                model.Add(diff_rev >= 1).OnlyEnforceIf(diff_pos_rev)
+                model.Add(diff_neg_rev + diff_pos_rev == is_zero_rev.Not())
+                
+                b2b_j_i = model.NewBoolVar(f"b2b_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(b2b_j_i <= is_zero_rev)
+                model.Add(b2b_j_i <= present_vars[i])
+                model.Add(b2b_j_i <= present_vars[j])
+                model.Add(b2b_j_i >= is_zero_rev + present_vars[i] + present_vars[j] - 2)
+                
+                obj_terms.append(soft_w * b2b_j_i)
+
+    # ---------- Forbid Weekend Setup Changes ----------
+    if no_weekend_setup_change:
+        weekend_slots_list = list(saturday_slots.union(sunday_slots))
+        for i, bt_i in enumerate(beamtimes):
+            if bt_i.user_group == "Maintenance Day":
+                continue
+            for j in range(i + 1, n_beam):
+                bt_j = beamtimes[j]
+                if bt_j.user_group == "Maintenance Day":
+                    continue
+                if bt_i.instrument.id != bt_j.instrument.id:
+                    continue
+                if bt_i.environment == bt_j.environment:
+                    continue
+                
+                # Check end_i == start_j
+                diff = model.NewIntVar(-n_slots, n_slots, f"we_diff_{bt_i.id}_{bt_j.id}")
+                model.Add(diff == start_vars[j] - (start_vars[i] + max(1, bt_i.duration_days)))
+                is_zero = model.NewBoolVar(f"we_is_zero_{bt_i.id}_{bt_j.id}")
+                model.Add(diff == 0).OnlyEnforceIf(is_zero)
+                
+                diff_neg = model.NewBoolVar(f"we_diff_neg_{bt_i.id}_{bt_j.id}")
+                diff_pos = model.NewBoolVar(f"we_diff_pos_{bt_i.id}_{bt_j.id}")
+                model.Add(diff <= -1).OnlyEnforceIf(diff_neg)
+                model.Add(diff >= 1).OnlyEnforceIf(diff_pos)
+                model.Add(diff_neg + diff_pos == is_zero.Not())
+                
+                b2b_i_j = model.NewBoolVar(f"we_b2b_{bt_i.id}_{bt_j.id}")
+                model.Add(b2b_i_j <= is_zero)
+                model.Add(b2b_i_j <= present_vars[i])
+                model.Add(b2b_i_j <= present_vars[j])
+                model.Add(b2b_i_j >= is_zero + present_vars[i] + present_vars[j] - 2)
+                
+                # If b2b_i_j is 1, start_j cannot be Saturday or Sunday
+                for s in weekend_slots_list:
+                    model.Add(start_vars[j] != s).OnlyEnforceIf(b2b_i_j)
+                
+                # Check end_j == start_i
+                diff_rev = model.NewIntVar(-n_slots, n_slots, f"we_diff_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(diff_rev == start_vars[i] - (start_vars[j] + max(1, bt_j.duration_days)))
+                is_zero_rev = model.NewBoolVar(f"we_is_zero_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(diff_rev == 0).OnlyEnforceIf(is_zero_rev)
+                
+                diff_neg_rev = model.NewBoolVar(f"we_diff_neg_rev_{bt_i.id}_{bt_j.id}")
+                diff_pos_rev = model.NewBoolVar(f"we_diff_pos_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(diff_rev <= -1).OnlyEnforceIf(diff_neg_rev)
+                model.Add(diff_rev >= 1).OnlyEnforceIf(diff_pos_rev)
+                model.Add(diff_neg_rev + diff_pos_rev == is_zero_rev.Not())
+                
+                b2b_j_i = model.NewBoolVar(f"we_b2b_rev_{bt_i.id}_{bt_j.id}")
+                model.Add(b2b_j_i <= is_zero_rev)
+                model.Add(b2b_j_i <= present_vars[i])
+                model.Add(b2b_j_i <= present_vars[j])
+                model.Add(b2b_j_i >= is_zero_rev + present_vars[i] + present_vars[j] - 2)
+                
+                # If b2b_j_i is 1, start_i cannot be Saturday or Sunday
+                for s in weekend_slots_list:
+                    model.Add(start_vars[i] != s).OnlyEnforceIf(b2b_j_i)
+
+    # Scale all existing soft terms and add earliness preference
+    scaled_obj_terms = [term * SCALE for term in obj_terms]
+    
+    if earliness_w > 0:
+        for i, bt in enumerate(beamtimes):
+            if bt.user_group == "Maintenance Day":
+                continue
+            # Minimize the start slots of scheduled experiments to prefer earlier scheduling
+            scaled_obj_terms.append(earliness_w * start_vars[i])
+
     # final objective
-    if obj_terms:
-        model.Minimize(sum(obj_terms))
+    if scaled_obj_terms:
+        model.Minimize(sum(scaled_obj_terms))
     else:
         model.Minimize(0)
 

@@ -5,6 +5,125 @@ from domain import (
     TimeTable, create_availability_list
 )
 
+def generate_summer_2026_problem() -> TimeTable:
+    timeslot_list: List[Timeslot] = []
+    start_date = date(2026, 5, 6)
+    end_date = date(2026, 6, 10)
+    d = start_date
+    tid = 0
+    while d <= end_date:
+        timeslot_list.append(Timeslot(tid, d))
+        tid += 1
+        d += timedelta(days=1)
+
+    zoom = Instrument(1, "ZOOM")
+    instrument_list = [zoom]
+    
+    # summer cycle 2026 beamtimes
+    beamtime_list = [
+        Beamtime(1,  "None", "SANS", "Maintenance Day", zoom, duration_days=1),
+        Beamtime(2,  "None", "SANS", "Catch up Day", zoom, duration_days=1),
+        Beamtime(3,  "None", "SANS", "Catch up Day", zoom, duration_days=1),
+        Beamtime(4,  "HTS_cryostat",      "DH", "Winarsih",     zoom, duration_days=3),
+        Beamtime(5,  "None", "SANS", "Catch up Day", zoom, duration_days=1),
+        Beamtime(6,  "SC", "LC 2", "Coby",     zoom, duration_days=1),
+        Beamtime(7,  "SC", "Leide", "Marques", zoom, duration_days=4),
+        Beamtime(8, "Bioreactor", "LC4", "Ginesi", zoom, duration_days=3),
+        Beamtime(9, "Gel SC", "JD", "Ma",     zoom, duration_days=3),
+        Beamtime(10, "SC",      "LC5", "Edler",     zoom, duration_days=2),
+        Beamtime(11, "SC", "JD", "Lu",     zoom, duration_days=3),
+        Beamtime(12, "Rheometer", "LC7", "Ramya",     zoom, duration_days=3),
+        Beamtime(13, "EC cell", "YZ", "Guo",     zoom, duration_days=3),
+    ]
+
+    maintenance_unavail1 = create_availability_list("Maintenance Day", date(2026, 5, 6), date(2026, 5, 19), AvailabilityType.UNAVAILABLE)
+    maintenance_unavail2 = create_availability_list("Maintenance Day", date(2026, 5, 21), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+
+    edler_unavail1 = create_availability_list("Edler", date(2026, 5, 14), date(2026, 6, 17), AvailabilityType.UNAVAILABLE)
+    edler_unavail2 = create_availability_list("Edler", date(2026, 5, 24), date(2026, 6, 30), AvailabilityType.UNAVAILABLE)
+
+    ginesi_unavail1 = create_availability_list("Ginesi", date(2026, 5, 16), date(2026, 6, 17), AvailabilityType.UNAVAILABLE)
+    ginesi_unavail2 = create_availability_list("Ginesi", date(2026, 5, 23), date(2026, 5, 30), AvailabilityType.UNAVAILABLE)
+    ginesi_unavail3 = create_availability_list("Ginesi", date(2026, 6, 5), date(2026, 6, 5), AvailabilityType.UNAVAILABLE)
+
+    coby_unavail1 = create_availability_list("Coby", date(2026, 5, 6), date(2026, 6, 5), AvailabilityType.UNAVAILABLE)
+    coby_unavail2 = create_availability_list("Coby", date(2026, 6, 8), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+
+    marques_unavail1 = create_availability_list("Marques", date(2026, 5, 6), date(2026, 5, 24), AvailabilityType.UNAVAILABLE)
+    marques_unavail2 = create_availability_list("Marques", date(2026, 6, 6), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+
+    lu_unavail1 = create_availability_list("Lu", date(2026, 5, 14), date(2026, 5, 25), AvailabilityType.UNAVAILABLE)
+    lu_unavail2 = create_availability_list("Lu", date(2026, 6, 1), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+
+    ramya_unavail1 = create_availability_list("Ramya", date(2026, 5, 10), date(2026, 5, 10), AvailabilityType.UNAVAILABLE)
+    guo_unavail1 = create_availability_list("Guo", date(2026, 6, 1), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+
+    availability_list = [
+        maintenance_unavail1, maintenance_unavail2,
+        coby_unavail1, coby_unavail2, marques_unavail1, marques_unavail2,
+        lu_unavail1, lu_unavail2, ramya_unavail1, guo_unavail1,
+        ginesi_unavail1, ginesi_unavail2, ginesi_unavail3,
+        edler_unavail1, edler_unavail2
+    ]
+
+    return TimeTable(availability_list, timeslot_list, instrument_list, beamtime_list)
+
+
+def generate_autumn_2026_problem() -> TimeTable:
+    timeslot_list: List[Timeslot] = []
+    start_date = date(2026, 9, 18)
+    end_date = date(2026, 10, 22)
+    d = start_date
+    tid = 0
+    while d <= end_date:
+        timeslot_list.append(Timeslot(tid, d))
+        tid += 1
+        d += timedelta(days=1)
+
+    zoom = Instrument(1, "ZOOM")
+    instrument_list = [zoom]
+    
+    # autumn cycle 2026 beamtimes
+    beamtime_list = [
+        Beamtime(1,  "None", "SANS", "Maintenance Day", zoom, duration_days=7),
+        Beamtime(2,  "SC", "LC2", "Draper",     zoom, duration_days=3),
+        Beamtime(3,  "7T", "DH", "Kanu", zoom, duration_days=4),
+        Beamtime(4, "SC", "LCP", "Briscoe", zoom, duration_days=5),
+        Beamtime(5, "SC", "LC3", "Guo",     zoom, duration_days=3),
+        Beamtime(6, "7T", "DH", "Kanu2",     zoom, duration_days=5),
+        Beamtime(7, "SC",      "LCP", "Shirshova",     zoom, duration_days=3),
+        Beamtime(8, "SC",       "JD", "Gilbert",     zoom, duration_days=3),
+    ]
+
+    maintenance_unavail1 = create_availability_list("Maintenance Day", date(2026, 9, 16), date(2026, 9, 28), AvailabilityType.UNAVAILABLE)
+    maintenance_unavail2 = create_availability_list("Maintenance Day", date(2026, 10, 7), date(2026, 10, 22), AvailabilityType.UNAVAILABLE)
+
+    gilbert_unavail1 = create_availability_list("Gilbert", date(2026, 9, 16), date(2026, 9, 25), AvailabilityType.UNAVAILABLE)
+    gilbert_unavail2 = create_availability_list("Gilbert", date(2026, 9, 30), date(2026, 10, 2), AvailabilityType.UNAVAILABLE)
+    gilbert_unavail3 = create_availability_list("Gilbert", date(2026, 10, 9), date(2026, 10, 11), AvailabilityType.UNAVAILABLE)
+
+    kanu_unavail1 = create_availability_list("Kanu", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
+    kanu_unavail2 = create_availability_list("Kanu", date(2026, 9, 30), date(2026, 10, 15), AvailabilityType.UNAVAILABLE)
+
+    briscoe_unavail1 = create_availability_list("Briscoe", date(2026, 9, 19), date(2026, 9, 30), AvailabilityType.UNAVAILABLE)
+    briscoe_unavail2 = create_availability_list("Briscoe", date(2026, 10, 7), date(2026, 10, 9), AvailabilityType.UNAVAILABLE)
+    briscoe_unavail3 = create_availability_list("Briscoe", date(2026, 10, 15), date(2026, 10, 15), AvailabilityType.UNAVAILABLE)
+
+    shirshova_unavail1 = create_availability_list("Shirshova", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
+
+    kanu2_unavail1 = create_availability_list("Kanu2", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
+    kanu2_unavail2 = create_availability_list("Kanu2", date(2026, 9, 30), date(2026, 10, 22), AvailabilityType.UNAVAILABLE)
+
+    availability_list = [
+        maintenance_unavail1, maintenance_unavail2,
+        gilbert_unavail1, gilbert_unavail2, gilbert_unavail3,
+        kanu_unavail1, kanu_unavail2,
+        briscoe_unavail1, briscoe_unavail2, briscoe_unavail3,
+        shirshova_unavail1,
+        kanu2_unavail1, kanu2_unavail2
+    ]
+
+    return TimeTable(availability_list, timeslot_list, instrument_list, beamtime_list)
 
 
 def generate_late_2026_problem() -> TimeTable:
@@ -81,7 +200,7 @@ def generate_early_2027_problem() -> TimeTable:
     zoom = Instrument(1, "ZOOM")
     instrument_list = [zoom]
     
-    # early 2027 cycle beamtimes
+    # early 2027 cycle beamtimes (CS and MM updated to LC "None")
     beamtime_list = [
         Beamtime(1, "None", "SANS", "Maintenance Day", zoom, duration_days=1),
         Beamtime(2, "None", "SANS", "Maintenance Day", zoom, duration_days=1),
@@ -89,8 +208,8 @@ def generate_early_2027_problem() -> TimeTable:
         Beamtime(4, "Rheometer", "NM", "GE", zoom, duration_days=3),
         Beamtime(5, "E-Magnet sample changer", "DH", "CY", zoom, duration_days=1),
         Beamtime(6, "Rheometer", "NM", "WS", zoom, duration_days=1),
-        Beamtime(7, "7T", "DAV", "CS", zoom, duration_days=2),
-        Beamtime(8, "7T", "DAV", "MM", zoom, duration_days=4),
+        Beamtime(7, "7T", "None", "CS", zoom, duration_days=2),
+        Beamtime(8, "7T", "None", "MM", zoom, duration_days=4),
         Beamtime(9, "DLS set up", "JD/NM", "BH", zoom, duration_days=4),
         Beamtime(10, "Acustic Levitator", "NM", "CJ", zoom, duration_days=3),
         Beamtime(11, "SC", "JD", "FJ", zoom, duration_days=4),
@@ -140,7 +259,7 @@ def generate_unified_2026_2027_problem() -> TimeTable:
     zoom = Instrument(1, "ZOOM")
     instrument_list = [zoom]
 
-    # Combined beamtimes
+    # Combined beamtimes (CS and MM updated to LC "None")
     beamtime_list = [
         # Three maintenance slots of 1 day each
         Beamtime(1, "None", "SANS", "Maintenance Day", zoom, duration_days=1),
@@ -157,8 +276,8 @@ def generate_unified_2026_2027_problem() -> TimeTable:
         Beamtime(8, "Rheometer", "JD", "AD", zoom, duration_days=5),
         Beamtime(9, "E-Magnet sample changer", "DH", "CY", zoom, duration_days=1),
         Beamtime(10, "Rheometer", "NM", "WS_Rheometer", zoom, duration_days=1),
-        Beamtime(11, "7T", "DAV", "CS", zoom, duration_days=2),
-        Beamtime(12, "7T", "DAV", "MM", zoom, duration_days=4),
+        Beamtime(11, "7T", "None", "CS", zoom, duration_days=2),
+        Beamtime(12, "7T", "None", "MM", zoom, duration_days=4),
         Beamtime(13, "SC", "JD", "FJ", zoom, duration_days=4),
         
         # Flexible (Can run in EITHER Cycle 1 or Cycle 2)
@@ -194,9 +313,10 @@ def generate_unified_2026_2027_problem() -> TimeTable:
     ])
 
     # 3. Fixed Cycle 1 groups: Unavailable in Cycle 2 (Feb 3 - Mar 23)
+    # GS is now included here because of their updated preference: "preferable November-December"
     cycle2_start = date(2027, 2, 3)
     cycle2_end = date(2027, 3, 23)
-    for g in ["BT", "WS_Linkam", "SA"]:
+    for g in ["BT", "WS_Linkam", "SA", "GS"]:
         availability_list.append(
             create_availability_list(g, cycle2_start, cycle2_end, AvailabilityType.UNAVAILABLE)
         )
