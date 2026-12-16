@@ -4,9 +4,9 @@ from datetime import date, timedelta, datetime
 from enum import Enum, auto
 from typing import List, Dict, Set, Optional, Tuple
 
-@dataclass(frozen=True)
 class AvailabilityType(Enum):
     UNAVAILABLE = auto()
+    PREFERRED = auto()
 
 
 @dataclass(frozen=True)

@@ -32,6 +32,7 @@ def solve_with_ortools(
 
     # Expand availability ranges into per-day sets
     unavailable: Set[Tuple[str, int]] = set()
+    preferred: Set[Tuple[str, int]] = set()
     for av in availabilities:
         d = av.start_date
         while d <= av.end_date:
@@ -39,6 +40,8 @@ def solve_with_ortools(
                 s = date_to_slot[d]
                 if av.availability_type == AvailabilityType.UNAVAILABLE:
                     unavailable.add((av.user_group, s))
+                elif av.availability_type == AvailabilityType.PREFERRED:
+                    preferred.add((av.user_group, s))
             d += timedelta(days=1)
 
     # Precompute saturday, sunday, and friday slots
@@ -101,8 +104,25 @@ def solve_with_ortools(
         iv = intervals[i]
         if iv is not None:
             inst_to_intervals.setdefault(bt.instrument.id, []).append(iv)
-            lc_to_intervals.setdefault(bt.local_contact, []).append(iv)
             ug_to_intervals.setdefault(bt.user_group, []).append(iv)
+            
+            # Local contact coverage: ignore 'None', empty, or unassigned staff
+            raw_lc = str(bt.local_contact).strip() if bt.local_contact is not None else ""
+            if raw_lc and raw_lc.lower() not in ("none", ""):
+                # Support compound contacts (e.g. 'JD/NM' means either scientist can supervise)
+                candidates = [c.strip() for c in raw_lc.split("/") if c.strip() and c.strip().lower() != "none"]
+                if len(candidates) == 1:
+                    lc_to_intervals.setdefault(candidates[0], []).append(iv)
+                elif len(candidates) > 1:
+                    dur = max(1, bt.duration_days)
+                    assigned_vars = []
+                    for cand in candidates:
+                        assigned_bool = model.NewBoolVar(f"lc_assign_{cand}_bt_{bt.id}")
+                        iv_cand = model.NewOptionalIntervalVar(start_vars[i], dur, end_vars[i], assigned_bool, f"intv_{cand}_bt_{bt.id}")
+                        lc_to_intervals.setdefault(cand, []).append(iv_cand)
+                        assigned_vars.append(assigned_bool)
+                    # Either scientist supervises if present; none if absent
+                    model.Add(sum(assigned_vars) == present_vars[i])
 
     for ints in inst_to_intervals.values():
         if len(ints) > 1:
@@ -130,13 +150,8 @@ def solve_with_ortools(
             continue
 
         dur = max(1, bt.duration_days)
-        # desired membership
-        desired_starts = [s for s in allowed if any(((bt.user_group, t) in [(u, s_idx) for (u, s_idx) in []]) is False for t in range(s, s + dur))]
-
-        # saturday membership
-        sat_starts = [s for s in allowed if any(t in saturday_slots for t in range(s, s + dur))]
-        sun_starts = [s for s in allowed if any(t in sunday_slots for t in range(s, s + dur))]
-        fri_starts = [s for s in allowed if any(t in friday_slots for t in range(s, s + dur))]
+        # desired membership: start slots where any scheduled day overlaps a preferred date
+        desired_starts = [s for s in allowed if any((bt.user_group, t) in preferred for t in range(s, s + dur))]
 
         # weekend start detection (if penalty is active)
         if weekend_start_penalty > 0:
@@ -161,42 +176,35 @@ def solve_with_ortools(
                 model.Add(starts_sun_bool <= present_vars[i])
                 obj_terms.append(weekend_start_penalty * starts_sun_bool)
 
-        # desired boolean (if there were desired starts, map via table and ensure desired implies present)
+        # desired boolean (rewards starting on preferred dates when beam is present)
         if desired_starts:
-            d_i = model.NewBoolVar(f"desired_bt_{bt.id}")
+            start_is_desired = model.NewBoolVar(f"start_is_desired_bt_{bt.id}")
             pairs: List[List[int]] = []
             for s in allowed:
                 pairs.append([s, 1 if s in desired_starts else 0])
-            model.AddAllowedAssignments([start_vars[i], d_i], pairs)
-            # desired implies present
+            model.AddAllowedAssignments([start_vars[i], start_is_desired], pairs)
+            d_i = model.NewBoolVar(f"desired_bt_{bt.id}")
+            model.Add(d_i <= start_is_desired)
             model.Add(d_i <= present_vars[i])
+            model.Add(d_i >= start_is_desired + present_vars[i] - 1)
             desired_bool[i] = d_i
             obj_terms.append(-med_w * d_i)
 
+        # weekend active detection: beam covers Saturday
+        # An adjacent pair (span <= 1) where at least one beam covers Saturday
+        # strictly isolates Friday-Saturday and Saturday-Sunday pairings.
+        sat_starts = [s for s in allowed if any(t in saturday_slots for t in range(s, s + dur))]
         if sat_starts:
-            s_i = model.NewBoolVar(f"sat_bt_{bt.id}")
-            pairs: List[List[int]] = []
+            start_covers_sat = model.NewBoolVar(f"start_covers_sat_bt_{bt.id}")
+            pairs = []
             for s in allowed:
                 pairs.append([s, 1 if s in sat_starts else 0])
-            model.AddAllowedAssignments([start_vars[i], s_i], pairs)
-            model.Add(s_i <= present_vars[i])
-            sat_bool[i] = s_i
-        if sun_starts:
-            s_i = model.NewBoolVar(f"sat_bt_{bt.id}")
-            pairs: List[List[int]] = []
-            for s in allowed:
-                pairs.append([s, 1 if s in sun_starts else 0])
-            model.AddAllowedAssignments([start_vars[i], s_i], pairs)
-            model.Add(s_i <= present_vars[i])
-            sat_bool[i] = s_i
-        if fri_starts:
-            s_i = model.NewBoolVar(f"sat_bt_{bt.id}")
-            pairs: List[List[int]] = []
-            for s in allowed:
-                pairs.append([s, 1 if s in sun_starts else 0])
-            model.AddAllowedAssignments([start_vars[i], s_i], pairs)
-            model.Add(s_i <= present_vars[i])
-            sat_bool[i] = s_i
+            model.AddAllowedAssignments([start_vars[i], start_covers_sat], pairs)
+            sat_i = model.NewBoolVar(f"sat_active_bt_{bt.id}")
+            model.Add(sat_i <= start_covers_sat)
+            model.Add(sat_i <= present_vars[i])
+            model.Add(sat_i >= start_covers_sat + present_vars[i] - 1)
+            sat_bool[i] = sat_i
 
         # penalize if not scheduled
         obj_terms.append(unsched_penalty * miss_vars[i])
@@ -275,6 +283,21 @@ def solve_with_ortools(
         model.Add(span >= SPAN_THRESHOLD + 1).OnlyEnforceIf(far)
         model.Add(span <= SPAN_THRESHOLD).OnlyEnforceIf(far.Not())
         obj_terms.append(soft_w * far)
+
+        # weekend reward for same sample environment on same instrument
+        env_sat_vars = [sat_bool[i] for i in idxs if sat_bool[i] is not None]
+        if env_sat_vars:
+            env_short_span = model.NewBoolVar(f"short_span_envinst_{key[0].replace(' ','_')}_{key[1]}")
+            model.Add(span <= 1).OnlyEnforceIf(env_short_span)
+            model.Add(span > 1).OnlyEnforceIf(env_short_span.Not())
+            env_sat_present = model.NewBoolVar(f"sat_present_envinst_{key[0].replace(' ','_')}_{key[1]}")
+            model.Add(sum(env_sat_vars) >= env_sat_present)
+            model.Add(sum(env_sat_vars) <= len(env_sat_vars) * env_sat_present)
+            env_weekend_reward = model.NewBoolVar(f"weekend_reward_envinst_{key[0].replace(' ','_')}_{key[1]}")
+            model.Add(env_weekend_reward <= env_short_span)
+            model.Add(env_weekend_reward <= env_sat_present)
+            model.Add(env_weekend_reward >= env_short_span + env_sat_present - 1)
+            obj_terms.append(-med_w * env_weekend_reward)
 
     # ---------- Recovery Window Constraint (at least one free day every W days) ----------
     if recovery_window > 0:
@@ -430,8 +453,11 @@ def solve_with_ortools(
         for i, bt in enumerate(beamtimes):
             if bt.user_group == "Maintenance Day":
                 continue
-            # Minimize the start slots of scheduled experiments to prefer earlier scheduling
-            scaled_obj_terms.append(earliness_w * start_vars[i])
+            # Minimize start slot only when the experiment is scheduled (present_vars[i] == 1)
+            earliness_start = model.NewIntVar(0, n_slots, f"earliness_start_{bt.id}")
+            model.Add(earliness_start == start_vars[i]).OnlyEnforceIf(present_vars[i])
+            model.Add(earliness_start == 0).OnlyEnforceIf(present_vars[i].Not())
+            scaled_obj_terms.append(earliness_w * earliness_start)
 
     # final objective
     if scaled_obj_terms:
