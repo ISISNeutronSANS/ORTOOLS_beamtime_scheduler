@@ -39,6 +39,11 @@ class Beamtime:
     instrument: Instrument
     duration_days: int = 1
     timeslot: Optional[Timeslot] = None
+    is_maintenance: bool = False
+
+    def __post_init__(self):
+        if self.user_group in ("Maintenance Day", "Catch up Day"):
+            self.is_maintenance = True
 
     def __repr__(self):
         return (f"Beamtime(id={self.id}, env={self.environment}, "
@@ -64,6 +69,31 @@ class TimeTable:
     timeslot_list: List[Timeslot]
     instrument_list: List[Instrument]
     beamtime_list: List[Beamtime]
+
+
+class ScheduleResult(dict):
+    """
+    Structured solver result container.
+    Inherits from dict for full backward compatibility with sol[bt.id] and sol['objective'].
+    """
+    def __init__(self, assignments: Dict, objective: float, status: str):
+        super().__init__(assignments)
+        self["objective"] = objective
+        self._objective = objective
+        self._status = status
+        self._assignments = assignments
+
+    @property
+    def objective(self) -> float:
+        return self._objective
+
+    @property
+    def status(self) -> str:
+        return self._status
+
+    @property
+    def is_feasible(self) -> bool:
+        return self._status in ("OPTIMAL", "FEASIBLE")
 
 
 def create_availability_list(user_group: str, start_date: date, end_date: date,

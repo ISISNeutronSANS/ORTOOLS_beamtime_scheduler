@@ -493,3 +493,43 @@ def test_earliness_unscheduled_beams_zero_penalty():
     # SCALE = 10, unsched_penalty = 1000 -> 10000.0. Earliness contribution must be exactly 0.
     assert sol["objective"] == 10000.0, f"Expected 10000.0 (no earliness contribution), got {sol['objective']}"
 
+
+def test_schedule_result_properties():
+    """
+    VERIFICATION OF TASK 3.3:
+    ScheduleResult provides both dict indexing for backward compatibility
+    and structured attributes (objective, status, is_feasible).
+    """
+    ts = make_timeslots(date(2026, 1, 1))
+    b = Beamtime(1, "env", "LC", "G1", inst1, duration_days=1)
+    tt = TimeTable([], ts, [inst1], [b])
+
+    sol = solve_with_ortools(tt, return_solution=True)
+    assert sol.is_feasible
+    assert sol.status == "OPTIMAL"
+    assert sol.objective == 0.0
+    assert sol[1]["start"].id == 0
+    assert sol["objective"] == 0.0
+
+
+def test_recovery_window_multi_instrument_independent():
+    """
+    VERIFICATION OF TASK 3.2:
+    Recovery window is enforced per-instrument independently.
+    Activity on ZOOM does not falsely mark SANS2D as active.
+    """
+    ts = [Timeslot(i, date(2026, 1, 1) + timedelta(days=i)) for i in range(5)]
+    # ZOOM has 4 beams; SANS2D has 4 beams
+    beams_zoom = [Beamtime(i, "env", f"LC_Z{i}", f"G_Z{i}", inst1, duration_days=1) for i in range(1, 5)]
+    beams_sans = [Beamtime(i, "env", f"LC_S{i}", f"G_S{i}", inst2, duration_days=1) for i in range(5, 9)]
+    tt = TimeTable([], ts, [inst1, inst2], beams_zoom + beams_sans)
+
+    # With recovery_window=5, both instruments can schedule their 4 beams
+    sol = solve_with_ortools(tt, return_solution=True, recovery_window=5)
+    assert sol is not None
+    assert sol.is_feasible
+    zoom_scheduled = sum(1 for b in beams_zoom if sol[b.id]["start"] is not None)
+    sans_scheduled = sum(1 for b in beams_sans if sol[b.id]["start"] is not None)
+    assert zoom_scheduled == 4
+    assert sans_scheduled == 4
+
