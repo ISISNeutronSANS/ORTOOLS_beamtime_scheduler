@@ -1,109 +1,135 @@
 # Execution & Testing Guide
 
-This document describes how to set up the scheduler, execute the optimization models, and run the automated test suite to verify constraints and objective weights.
+This document describes how to launch the graphical desktop interface, execute command-line scheduling pipelines, and run the automated test suites verifying mathematical constraints, characterisation baselines, Excel I/O, and GUI components.
 
 ---
 
 ## 1. Prerequisites & Environment Setup
 
-The scheduler is written in Python and requires the Google OR-Tools and Pytest packages.
+The scheduler is written in Python and requires Google OR-Tools, OpenPyXL, and PyQt.
 
 ### Installation
-You can install the necessary dependencies via pip or using the included requirements file:
+Install the project dependencies via pip:
 ```bash
 pip install -r requirements.txt
 ```
-
----
-
-## 2. Decoupled Problem Configurations (`problem_generator.py`)
-
-All cycle data, beamline requests, and user unavailability ranges are isolated in `problem_generator.py`. 
-To modify experiment details, add new user groups, or adjust unavailability dates, edit the corresponding generator function inside `problem_generator.py`:
-- `generate_summer_2026_problem()` (May/June 2026 cycle on ZOOM)
-- `generate_autumn_2026_problem()` (September/October 2026 cycle on ZOOM)
-- `generate_late_2026_problem()` (November/December 2026 First Cycle, static estimate, maintenance Dec 2)
-- `generate_early_2027_problem()` (February/March 2027 Second Cycle, static estimate, maintenance Feb 17 & Mar 10)
-- `generate_unified_2026_2027_problem()` (Globally optimized unified scheduling space for both cycles)
-
----
-
-## 3. Executing the Scheduler Scripts
-
-### A. Run Late 2026 and Early 2027 Cycles (`run_new_cycles.py`)
-This runner script is specifically configured to load and solve both of the new cycles extracted from the Excel spreadsheet. It supports three modes of execution:
-
-1. **Globally Optimized Unified Schedule** (Recommended):
-   Solves both cycles together. Dynamically places the 8 flexible experiments (`DR`, `LP`, `GE`, `SJ`, `GS`, `BH`, `CJ`, `TO`) in whichever cycle is most optimal to balance staff workloads, cluster sample environments, and minimize scheduling holes. Enforces a strict block-out for the transition gap (Dec 14 – Feb 2).
-   ```bash
-   python run_new_cycles.py unified
-   ```
-
-2. **Static Estimate - Late 2026 Cycle Only**:
-   Solves just the first cycle statically.
-   ```bash
-   python run_new_cycles.py late
-   ```
-
-3. **Static Estimate - Early 2027 Cycle Only**:
-   Solves just the second cycle statically.
-   ```bash
-   python run_new_cycles.py early
-   ```
-
-4. **Run All Three Sequentially**:
-   ```bash
-   python run_new_cycles.py all
-   ```
-
----
-
-## 4. Understanding Solver Outputs
-
-A successful execution will print the solver's termination status followed by the assigned schedule:
-
-```text
-Status: OPTIMAL
-Beamtime(id=1, env=None, lc=SANS, ug=Maintenance Day, inst=ZOOM, dur=7) -> 2026-09-18 .. 2026-09-24 (Friday .. Thursday)
-...
-  If a beamtime has no valid slots due to conflicts/unavailability, it will output:
-  `Warning: Beamtime <id> (<group>) has NO available slots - will be unscheduled`
-
----
-
-## 5. Running Automated Tests
-
-The test suite validates the correctness of the mathematical formulation, proving that individual constraints and objectives act as intended under both wrapper endpoints.
-
-To run the tests, execute `pytest` in the root of the project directory:
-
+Or install in development mode with dev dependencies:
 ```bash
-python -m pytest test_contraints_ortools.py
+pip install -e ".[dev]"
 ```
 
-### Detailed Test Inventory
+---
 
-The test suite contains **10 unit tests** which set up isolated micro-problems to verify specific scheduling constraints and objective forces.
+## 2. Launching the Desktop Application (PyQt GUI)
 
-| Test Name | Focus | Validation Logic |
-| :--- | :--- | :--- |
-| `test_instrument_conflict` | Hard Constraint | Verifies that two experiments sharing the same instrument cannot be scheduled on the same day. |
-| `test_local_contact_conflict` | Hard Constraint | Verifies that a local contact (LC) cannot be scheduled to support two active experiments on the same day. |
-| `test_user_group_conflict` | Hard Constraint | Verifies that a single user group cannot be scheduled for two experiments on the same day. |
-| `test_user_group_instrument_stability` | Soft Objective | Proves that the compactness objective successfully pulls same-group and same-instrument beamtimes together into consecutive slots. |
-| `test_environment_instrument_stability_far_apart_penalised` | Soft Objective | Proves that the environment setup far-apart penalty correctly forces experiments sharing a sample environment close together. |
-| `test_same_sample_environment_over_weekend` | Soft Objective | Validates that the solver selects a Friday/Saturday start or Saturday/Sunday span over a weekday span due to the weekend adjacency reward. |
-| `test_unavailable_usergroup` | Hard Constraint | Proves that a user group's beamtime is not scheduled on any day marked as unavailable. |
-| `test_multi_day_no_overlap_instrument` | Interval Constraint | Validates that multi-day instrument bookings do not overlap on *any* day within their active intervals. |
-| `test_multi_day_no_overlap_local_contact` | Interval Constraint | Validates that multi-day LC bookings do not overlap on *any* day within their active intervals. |
-| `test_multi_day_respects_unavailability` | Interval Constraint | Confirms that a multi-day experiment is never scheduled across a block-out period, even if only a single day in the middle is unavailable. |
+The scheduler features a native desktop application with an interactive calendar view, chronological schedule list, proposal stack preview, and parameter tuning controls:
+
+```bash
+# Launch via module runner
+python -m gui.app
+
+# OR launch script directly
+python gui/app.py
+```
+
+### GUI Features
+1. **Source Selection**: Load proposals directly from Excel (`ZOOM_experiments_2026 - 2nd half_autoscheduling.xlsx`).
+2. **Cycle Period Configuration**: Select cycle start and end dates with interactive calendar pickers.
+3. **Maintenance Day Management**: Add or remove facility maintenance blackout days.
+4. **Interactive Calendar View**: View scheduled experiments on a monthly calendar grid color-coded by sample environment.
+5. **Searchable List View**: Filter daily assignments by proposal code, environment, or staff contact.
+6. **One-Click Export**: Save schedules directly back into the workbook with automatic timestamped backups.
 
 ---
 
-## 6. Writing New Tests
+## 3. Command-Line Execution
 
-When adding new constraints or objectives:
-1. Open `test_contraints_ortools.py`.
-2. Construct a minimal timetable with dummy dates, instrument list, and beamtimes.
-3. Define the desired expected layout in assertions using `solve_with_ortools_single(tt)`.
-4. Run `pytest` to verify.
+### A. Run Benchmarks & Historical Cycles (`run_new_cycles.py`)
+```bash
+# Globally optimized unified schedule (Late 2026 + Early 2027)
+python run_new_cycles.py unified
+
+# Static estimate for Late 2026 cycle only
+python run_new_cycles.py late
+
+# Static estimate for Early 2027 cycle only
+python run_new_cycles.py early
+
+# Run all sequentially
+python run_new_cycles.py all
+```
+
+### B. Direct Excel Schedule Population (`fill_schedule_excel.py`)
+Solves the unified 2026–2027 problem and populates the `Scheduling cycles` sheet with automated backup generation:
+```bash
+python fill_schedule_excel.py
+```
+
+### C. Legacy Cycle Wrappers
+```bash
+python OR_Tool_scheduler.py                     # Summer 2026
+python OR_Tool_scheduler_Autumn2026_ZOOM.py      # Autumn 2026
+```
+
+---
+
+## 4. Running the Automated Test Suite
+
+The test suite contains **48 automated tests** organized across focused suites under `tests/`.
+
+### A. Run Fast Test Suite (Recommended for Iteration)
+Runs all unit, acceptance, GUI, and Excel tests (excluding slow multi-month global optimizations):
+```bash
+python -m pytest -m "not slow"
+```
+*(Executes 47 tests in under 3 seconds).*
+
+### B. Run Full Test Suite (Including All Cycle Benchmarks)
+```bash
+python -m pytest
+```
+
+---
+
+## 5. Test Suite Structure & Inventory
+
+### 1. Constraint & Acceptance Suite (`tests/test_constraints.py` — 26 Tests)
+Validates individual mathematical constraints and objectives in isolated micro-problems:
+* **Resource Exclusivity**: Instrument exclusivity, local contact exclusivity, and user group exclusivity.
+* **Unavailability & Intervals**: Domain pruning and multi-day interval non-overlap.
+* **Advanced Constraints**:
+  * `test_recovery_window_enforced`: Proves sliding window enforces $\le W-1$ active days.
+  * `test_recovery_window_multi_instrument_independent`: Proves recovery is scoped per instrument independently.
+  * `test_recovery_window_allows_maintenance_day`: Proves maintenance days satisfy recovery requirements without leaving dead time.
+  * `test_weekend_setup_change_prohibited`: Proves back-to-back transitions between different environments cannot occur on Saturday or Sunday.
+  * `test_weekend_setup_change_allowed_for_same_env`: Proves same-environment transitions are permitted over weekends.
+* **Disjunctive Staffing & Bug Fixes**:
+  * `test_lc_none_no_cross_instrument_conflict`: Proves experiments with LC `"None"` do not conflict across instruments.
+  * `test_compound_local_contact_disjunctive_assignment`: Proves compound local contacts (e.g. `"JD/NM"`) assign whichever scientist is free without double-booking.
+  * `test_over_subscribed_beams_dropped_gracefully`: Proves over-subscribed schedules drop proposals and incur `unsched_penalty` instead of failing with `INFEASIBLE`.
+  * `test_friday_saturday_weekend_reward_awarded`: Proves Friday–Saturday spans receive weekend rewards.
+  * `test_sample_environment_weekend_reward`: Proves shared sample environments trigger weekend rewards even across different user groups.
+  * `test_preferred_dates_awarded_bonus`: Proves `AvailabilityType.PREFERRED` date ranges grant bonus rewards.
+  * `test_earliness_unscheduled_beams_zero_penalty`: Proves dummy variables of unscheduled beams do not distort earliness.
+
+### 2. Characterisation Benchmark Suite (`tests/test_characterisation.py` — 5 Tests)
+Asserts physical invariants (0 instrument overlaps, 0 user overlaps, 0 interval ruptures, 0 unavailability breaches) across complete facility cycles:
+* `test_summer_2026_characterisation`: 13 proposals scheduled.
+* `test_autumn_2026_characterisation`: Verified under both Autumn trade-off weights and standard penalties.
+* `test_late_2026_characterisation`: 9 proposals scheduled.
+* `test_early_2027_characterisation`: 12 proposals scheduled.
+* `test_unified_2026_2027_characterisation`: 21 proposals scheduled in global unified horizon.
+
+### 3. Excel Integration Suite (`tests/test_excel_integration.py` — 2 Tests)
+* `test_load_experiment_metadata`: Verifies dynamic extraction of all 18 proposals, disambiguation (`WS_Linkam` vs `WS_Rheometer`), and maintenance tags.
+* `test_export_schedule_creates_backup_and_populates`: Verifies safe export and automated backup file generation.
+
+### 4. Headless GUI Suite (`tests/test_gui.py` — 5 Tests)
+* `test_gui_model_load_proposals`: Verifies model proposal ingestion.
+* `test_gui_model_build_timetable`: Verifies cycle range and maintenance timetable generation.
+* `test_calendar_widget_headless`: Verifies offscreen calendar grid rendering, color badges, and month navigation.
+* `test_list_widget_headless`: Verifies table row population and real-time text search filtering.
+* `test_main_window_headless_initialization`: Verifies main desktop window startup and widget bindings.
+
+### 5. Legacy Compatibility Suite (`test_contraints_ortools.py` — 10 Tests)
+* Preserved for backwards compatibility with earlier build scripts.
