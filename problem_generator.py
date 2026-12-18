@@ -24,46 +24,46 @@ def generate_summer_2026_problem() -> TimeTable:
         Beamtime(1,  "None", "SANS", "Maintenance Day", zoom, duration_days=1),
         Beamtime(2,  "None", "SANS", "Catch up Day", zoom, duration_days=1),
         Beamtime(3,  "None", "SANS", "Catch up Day", zoom, duration_days=1),
-        Beamtime(4,  "HTS_cryostat",      "DH", "Winarsih",     zoom, duration_days=3),
+        Beamtime(4,  "HTS_cryostat",      "DH", "WI",     zoom, duration_days=3),
         Beamtime(5,  "None", "SANS", "Catch up Day", zoom, duration_days=1),
-        Beamtime(6,  "SC", "LC 2", "Coby",     zoom, duration_days=1),
-        Beamtime(7,  "SC", "Leide", "Marques", zoom, duration_days=4),
-        Beamtime(8, "Bioreactor", "LC4", "Ginesi", zoom, duration_days=3),
-        Beamtime(9, "Gel SC", "JD", "Ma",     zoom, duration_days=3),
-        Beamtime(10, "SC",      "LC5", "Edler",     zoom, duration_days=2),
-        Beamtime(11, "SC", "JD", "Lu",     zoom, duration_days=3),
-        Beamtime(12, "Rheometer", "LC7", "Ramya",     zoom, duration_days=3),
-        Beamtime(13, "EC cell", "YZ", "Guo",     zoom, duration_days=3),
+        Beamtime(6,  "SC", "LC 2", "CO",     zoom, duration_days=1),
+        Beamtime(7,  "SC", "LD", "MQ", zoom, duration_days=4),
+        Beamtime(8, "Bioreactor", "LC4", "GI", zoom, duration_days=3),
+        Beamtime(9, "Gel SC", "JD", "MA",     zoom, duration_days=3),
+        Beamtime(10, "SC",      "LC5", "ED",     zoom, duration_days=2),
+        Beamtime(11, "SC", "JD", "LU",     zoom, duration_days=3),
+        Beamtime(12, "Rheometer", "LC7", "RA",     zoom, duration_days=3),
+        Beamtime(13, "EC cell", "YZ", "GU",     zoom, duration_days=3),
     ]
 
     maintenance_unavail1 = create_availability_list("Maintenance Day", date(2026, 5, 6), date(2026, 5, 19), AvailabilityType.UNAVAILABLE)
     maintenance_unavail2 = create_availability_list("Maintenance Day", date(2026, 5, 21), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
 
-    edler_unavail1 = create_availability_list("Edler", date(2026, 5, 14), date(2026, 6, 17), AvailabilityType.UNAVAILABLE)
-    edler_unavail2 = create_availability_list("Edler", date(2026, 5, 24), date(2026, 6, 30), AvailabilityType.UNAVAILABLE)
+    ed_unavail1 = create_availability_list("ED", date(2026, 5, 14), date(2026, 6, 17), AvailabilityType.UNAVAILABLE)
+    ed_unavail2 = create_availability_list("ED", date(2026, 5, 24), date(2026, 6, 30), AvailabilityType.UNAVAILABLE)
 
-    ginesi_unavail1 = create_availability_list("Ginesi", date(2026, 5, 16), date(2026, 6, 17), AvailabilityType.UNAVAILABLE)
-    ginesi_unavail2 = create_availability_list("Ginesi", date(2026, 5, 23), date(2026, 5, 30), AvailabilityType.UNAVAILABLE)
-    ginesi_unavail3 = create_availability_list("Ginesi", date(2026, 6, 5), date(2026, 6, 5), AvailabilityType.UNAVAILABLE)
+    gi_unavail1 = create_availability_list("GI", date(2026, 5, 16), date(2026, 6, 17), AvailabilityType.UNAVAILABLE)
+    gi_unavail2 = create_availability_list("GI", date(2026, 5, 23), date(2026, 5, 30), AvailabilityType.UNAVAILABLE)
+    gi_unavail3 = create_availability_list("GI", date(2026, 6, 5), date(2026, 6, 5), AvailabilityType.UNAVAILABLE)
 
-    coby_unavail1 = create_availability_list("Coby", date(2026, 5, 6), date(2026, 6, 5), AvailabilityType.UNAVAILABLE)
-    coby_unavail2 = create_availability_list("Coby", date(2026, 6, 8), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+    co_unavail1 = create_availability_list("CO", date(2026, 5, 6), date(2026, 6, 5), AvailabilityType.UNAVAILABLE)
+    co_unavail2 = create_availability_list("CO", date(2026, 6, 8), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
 
-    marques_unavail1 = create_availability_list("Marques", date(2026, 5, 6), date(2026, 5, 24), AvailabilityType.UNAVAILABLE)
-    marques_unavail2 = create_availability_list("Marques", date(2026, 6, 6), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+    mq_unavail1 = create_availability_list("MQ", date(2026, 5, 6), date(2026, 5, 24), AvailabilityType.UNAVAILABLE)
+    mq_unavail2 = create_availability_list("MQ", date(2026, 6, 6), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
 
-    lu_unavail1 = create_availability_list("Lu", date(2026, 5, 14), date(2026, 5, 25), AvailabilityType.UNAVAILABLE)
-    lu_unavail2 = create_availability_list("Lu", date(2026, 6, 1), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+    lu_unavail1 = create_availability_list("LU", date(2026, 5, 14), date(2026, 5, 25), AvailabilityType.UNAVAILABLE)
+    lu_unavail2 = create_availability_list("LU", date(2026, 6, 1), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
 
-    ramya_unavail1 = create_availability_list("Ramya", date(2026, 5, 10), date(2026, 5, 10), AvailabilityType.UNAVAILABLE)
-    guo_unavail1 = create_availability_list("Guo", date(2026, 6, 1), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
+    ra_unavail1 = create_availability_list("RA", date(2026, 5, 10), date(2026, 5, 10), AvailabilityType.UNAVAILABLE)
+    gu_unavail1 = create_availability_list("GU", date(2026, 6, 1), date(2026, 6, 10), AvailabilityType.UNAVAILABLE)
 
     availability_list = [
         maintenance_unavail1, maintenance_unavail2,
-        coby_unavail1, coby_unavail2, marques_unavail1, marques_unavail2,
-        lu_unavail1, lu_unavail2, ramya_unavail1, guo_unavail1,
-        ginesi_unavail1, ginesi_unavail2, ginesi_unavail3,
-        edler_unavail1, edler_unavail2
+        co_unavail1, co_unavail2, mq_unavail1, mq_unavail2,
+        lu_unavail1, lu_unavail2, ra_unavail1, gu_unavail1,
+        gi_unavail1, gi_unavail2, gi_unavail3,
+        ed_unavail1, ed_unavail2
     ]
 
     return TimeTable(availability_list, timeslot_list, instrument_list, beamtime_list)
@@ -86,41 +86,41 @@ def generate_autumn_2026_problem() -> TimeTable:
     # autumn cycle 2026 beamtimes
     beamtime_list = [
         Beamtime(1,  "None", "SANS", "Maintenance Day", zoom, duration_days=7),
-        Beamtime(2,  "SC", "LC2", "Draper",     zoom, duration_days=3),
-        Beamtime(3,  "7T", "DH", "Kanu", zoom, duration_days=4),
-        Beamtime(4, "SC", "LCP", "Briscoe", zoom, duration_days=5),
-        Beamtime(5, "SC", "LC3", "Guo",     zoom, duration_days=3),
-        Beamtime(6, "7T", "DH", "Kanu2",     zoom, duration_days=5),
-        Beamtime(7, "SC",      "LCP", "Shirshova",     zoom, duration_days=3),
-        Beamtime(8, "SC",       "JD", "Gilbert",     zoom, duration_days=3),
+        Beamtime(2,  "SC", "LC2", "DP",     zoom, duration_days=3),
+        Beamtime(3,  "7T", "DH", "KN", zoom, duration_days=4),
+        Beamtime(4, "SC", "LCP", "BC", zoom, duration_days=5),
+        Beamtime(5, "SC", "LC3", "GU",     zoom, duration_days=3),
+        Beamtime(6, "7T", "DH", "KN2",     zoom, duration_days=5),
+        Beamtime(7, "SC",      "LCP", "SH",     zoom, duration_days=3),
+        Beamtime(8, "SC",       "JD", "GB",     zoom, duration_days=3),
     ]
 
     maintenance_unavail1 = create_availability_list("Maintenance Day", date(2026, 9, 16), date(2026, 9, 28), AvailabilityType.UNAVAILABLE)
     maintenance_unavail2 = create_availability_list("Maintenance Day", date(2026, 10, 7), date(2026, 10, 22), AvailabilityType.UNAVAILABLE)
 
-    gilbert_unavail1 = create_availability_list("Gilbert", date(2026, 9, 16), date(2026, 9, 25), AvailabilityType.UNAVAILABLE)
-    gilbert_unavail2 = create_availability_list("Gilbert", date(2026, 9, 30), date(2026, 10, 2), AvailabilityType.UNAVAILABLE)
-    gilbert_unavail3 = create_availability_list("Gilbert", date(2026, 10, 9), date(2026, 10, 11), AvailabilityType.UNAVAILABLE)
+    gb_unavail1 = create_availability_list("GB", date(2026, 9, 16), date(2026, 9, 25), AvailabilityType.UNAVAILABLE)
+    gb_unavail2 = create_availability_list("GB", date(2026, 9, 30), date(2026, 10, 2), AvailabilityType.UNAVAILABLE)
+    gb_unavail3 = create_availability_list("GB", date(2026, 10, 9), date(2026, 10, 11), AvailabilityType.UNAVAILABLE)
 
-    kanu_unavail1 = create_availability_list("Kanu", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
-    kanu_unavail2 = create_availability_list("Kanu", date(2026, 9, 30), date(2026, 10, 15), AvailabilityType.UNAVAILABLE)
+    kn_unavail1 = create_availability_list("KN", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
+    kn_unavail2 = create_availability_list("KN", date(2026, 9, 30), date(2026, 10, 15), AvailabilityType.UNAVAILABLE)
 
-    briscoe_unavail1 = create_availability_list("Briscoe", date(2026, 9, 19), date(2026, 9, 30), AvailabilityType.UNAVAILABLE)
-    briscoe_unavail2 = create_availability_list("Briscoe", date(2026, 10, 7), date(2026, 10, 9), AvailabilityType.UNAVAILABLE)
-    briscoe_unavail3 = create_availability_list("Briscoe", date(2026, 10, 15), date(2026, 10, 15), AvailabilityType.UNAVAILABLE)
+    bc_unavail1 = create_availability_list("BC", date(2026, 9, 19), date(2026, 9, 30), AvailabilityType.UNAVAILABLE)
+    bc_unavail2 = create_availability_list("BC", date(2026, 10, 7), date(2026, 10, 9), AvailabilityType.UNAVAILABLE)
+    bc_unavail3 = create_availability_list("BC", date(2026, 10, 15), date(2026, 10, 15), AvailabilityType.UNAVAILABLE)
 
-    shirshova_unavail1 = create_availability_list("Shirshova", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
+    sh_unavail1 = create_availability_list("SH", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
 
-    kanu2_unavail1 = create_availability_list("Kanu2", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
-    kanu2_unavail2 = create_availability_list("Kanu2", date(2026, 9, 30), date(2026, 10, 22), AvailabilityType.UNAVAILABLE)
+    kn2_unavail1 = create_availability_list("KN2", date(2026, 9, 16), date(2026, 9, 21), AvailabilityType.UNAVAILABLE)
+    kn2_unavail2 = create_availability_list("KN2", date(2026, 9, 30), date(2026, 10, 22), AvailabilityType.UNAVAILABLE)
 
     availability_list = [
         maintenance_unavail1, maintenance_unavail2,
-        gilbert_unavail1, gilbert_unavail2, gilbert_unavail3,
-        kanu_unavail1, kanu_unavail2,
-        briscoe_unavail1, briscoe_unavail2, briscoe_unavail3,
-        shirshova_unavail1,
-        kanu2_unavail1, kanu2_unavail2
+        gb_unavail1, gb_unavail2, gb_unavail3,
+        kn_unavail1, kn_unavail2,
+        bc_unavail1, bc_unavail2, bc_unavail3,
+        sh_unavail1,
+        kn2_unavail1, kn2_unavail2
     ]
 
     return TimeTable(availability_list, timeslot_list, instrument_list, beamtime_list)
