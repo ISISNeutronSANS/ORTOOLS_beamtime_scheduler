@@ -145,7 +145,12 @@ Built with native PyQt (supporting PyQt5, PyQt6, and PySide6):
 ### 3.4 Excel Integration Pipeline (`excel_integration.py`)
 
 * **`load_experiment_metadata(excel_path: str) -> Dict[str, Dict]`**:
-  * Dynamically extracts all proposals, RB numbers, environments, staff, and durations from the `Experimental Stack 2026` sheet.
+  * Dynamically extracts all proposals, RB numbers, environments, staff, durations, and date constraints from the `Experimental Stack 2026` sheet.
+  * Supports dedicated `Unavailability` and `Preferred dates` columns with dynamic header detection and legacy 6-column fallback.
+* **`parse_date_intervals(raw_val: Any) -> List[Tuple[date, date]]`**:
+  * Parses single days (`12/12/2026`), short intervals (`12-18/12/2026`), cross-month intervals (`25/11/2026-04/12/2026`), and delimited lists into structured `(start_date, end_date)` tuples.
+* **`format_date_intervals(intervals: List[Tuple[date, date]]) -> str`**:
+  * Formats date interval tuples into standardized human-readable strings for display in GUI tables.
 * **`export_schedule_to_excel(excel_path, tt, solution, backup=True) -> int`**:
   * Creates timestamped backups (`*.backup_<timestamp>`) before mutating the workbook.
   * Populates dates into the `Scheduling cycles` sheet.

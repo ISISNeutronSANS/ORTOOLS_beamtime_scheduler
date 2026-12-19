@@ -28,6 +28,7 @@ The codebase follows a decoupled design to ensure maintainability, testability, 
 |               excel_integration.py                      |
 |                                                         |
 | - load_experiment_metadata(excel_path) -> metadata_map  |
+| - parse_date_intervals(raw_val) -> [(start, end), ...]  |
 | - export_schedule_to_excel(excel_path, tt, solution)    |
 +----------------------------+----------------------------+
                              |

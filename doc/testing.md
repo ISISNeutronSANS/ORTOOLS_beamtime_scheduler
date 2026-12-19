@@ -120,9 +120,14 @@ Asserts physical invariants (0 instrument overlaps, 0 user overlaps, 0 interval 
 * `test_early_2027_characterisation`: 12 proposals scheduled.
 * `test_unified_2026_2027_characterisation`: 21 proposals scheduled in global unified horizon.
 
-### 3. Excel Integration Suite (`tests/test_excel_integration.py` — 2 Tests)
+### 3. Excel Integration Suite (`tests/test_excel_integration.py` — 7 Tests)
 * `test_load_experiment_metadata`: Verifies dynamic extraction of all 18 proposals, disambiguation (`WS_Linkam` vs `WS_Rheometer`), and maintenance tags.
 * `test_export_schedule_creates_backup_and_populates`: Verifies safe export and automated backup file generation.
+* `test_parse_single_date_token`: Validates parsing of individual date strings (single days, same-month intervals, cross-month intervals, ISO ranges, inverted bounds).
+* `test_parse_date_intervals`: Validates parsing of comma/semicolon/newline-delimited lists, direct date objects, and empty/None values.
+* `test_format_date_intervals`: Validates serialization of date interval tuples back to standard human-readable strings.
+* `test_load_experiment_metadata_date_columns`: Asserts that `load_experiment_metadata` accurately populates `unavailable_intervals` and `preferred_intervals` from the updated workbook.
+* `test_legacy_format_backward_compatibility`: Verifies backward compatibility when loading legacy 6-column spreadsheets without separate date columns.
 
 ### 4. Headless GUI Suite (`tests/test_gui.py` — 5 Tests)
 * `test_gui_model_load_proposals`: Verifies model proposal ingestion.

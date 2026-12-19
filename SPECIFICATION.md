@@ -138,10 +138,10 @@ $$\min \left[ \text{SCALE} \times \left( C_{\text{miss}} + C_{\text{compact}} + 
      * `Local Contact`: Staff name or slash-delimited candidates (e.g. `"NM"`, `"JD/NM"`, `"None"`).
      * `RB Number`: Proposal reference ID.
      * `User`: User group acronym.
+     * `Unavailability`: Structured date restrictions (e.g. single days `12/12/2026`, short intervals `12-18/12/2026`, cross-month intervals `25/11/2026-04/12/2026`, or comma-separated lists).
+     * `Preferred dates`: Structured date intervals (e.g. `08-10/12/2026`, `23-30/11/2026`).
      * `Days`: Integer duration $\ge 1$.
      * `Sample Environment`: Environment equipment string.
-     * `Unavailable Dates`: Structured date intervals (e.g. `2026-11-25:2026-12-04`).
-     * `Preferred Dates`: Structured date intervals (e.g. `2026-12-08:2026-12-10`).
 2. **Safe Export Pipeline**:
    * Schedules are written back to `Scheduling cycles` sheet.
    * Writing is atomic: written to temporary `.xlsx` and safely renamed.

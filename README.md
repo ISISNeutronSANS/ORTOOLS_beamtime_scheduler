@@ -65,10 +65,10 @@ python OR_Tool_scheduler_Autumn2026_ZOOM.py
 
 ## 🧪 Testing & Verification
 
-The project includes an automated test suite with **48 tests** verifying constraint formulations, cycle characterisations, Excel I/O, and headless GUI widgets:
+The project includes an automated test suite with **53 tests** verifying constraint formulations, cycle characterisations, Excel I/O, date-interval parsing, and headless GUI widgets:
 
 ```bash
-# Run fast test suite (47 tests in <3s)
+# Run fast test suite (52 tests in <3s)
 python -m pytest -m "not slow"
 
 # Run full test suite including global multi-month benchmark

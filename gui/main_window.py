@@ -37,6 +37,7 @@ except ImportError:
         )
 
 from domain import TimeTable, ScheduleResult
+from excel_integration import format_date_intervals
 from gui.model import SchedulerGUIModel, ProposalItem
 from gui.widgets.calendar_view import CalendarScheduleWidget
 from gui.widgets.list_view import ListScheduleWidget
@@ -276,7 +277,7 @@ class SchedulerMainWindow(QMainWindow):
             QMessageBox.critical(self, "Load Error", f"Failed to load proposals:\n{str(ex)}")
 
     def _populate_proposals_table(self):
-        headers = ["ID", "User", "RB Number", "Environment", "Staff", "Days", "Notes"]
+        headers = ["ID", "User", "RB Number", "Environment", "Staff", "Days", "Unavailability", "Preferred Dates"]
         self.proposals_table.clear()
         self.proposals_table.setColumnCount(len(headers))
         self.proposals_table.setHorizontalHeaderLabels(headers)
@@ -290,7 +291,10 @@ class SchedulerMainWindow(QMainWindow):
             self.proposals_table.setItem(row, 3, QTableWidgetItem(p.environment))
             self.proposals_table.setItem(row, 4, QTableWidgetItem(p.local_contact))
             self.proposals_table.setItem(row, 5, QTableWidgetItem(str(p.duration_days)))
-            self.proposals_table.setItem(row, 6, QTableWidgetItem(p.notes))
+            unavail_str = format_date_intervals(p.unavailable_dates) if p.unavailable_dates else p.notes
+            pref_str = format_date_intervals(p.preferred_dates) if p.preferred_dates else ""
+            self.proposals_table.setItem(row, 6, QTableWidgetItem(unavail_str))
+            self.proposals_table.setItem(row, 7, QTableWidgetItem(pref_str))
 
     def _on_add_maint_clicked(self):
         qdate = self.maint_date_edit.date()

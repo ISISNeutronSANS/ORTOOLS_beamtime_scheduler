@@ -133,6 +133,8 @@ def test_main_window_headless_initialization(qapp):
     assert win.model.current_excel_path is not None
     assert len(win.model.proposals) == 18
     assert win.proposals_table.rowCount() == 18
+    assert win.proposals_table.columnCount() == 8
+    assert len([p for p in win.model.proposals if p.unavailable_dates]) > 0
     assert win.tabs.count() == 3
     assert win.start_date_edit.date().isValid()
     assert win.end_date_edit.date().isValid()

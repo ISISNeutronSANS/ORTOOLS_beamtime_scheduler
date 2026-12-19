@@ -127,7 +127,9 @@ class SchedulerGUIModel(QObject):
                 duration_days=rec["days"],
                 enabled=True,
                 is_maintenance=False,
-                notes=rec.get("dates_raw", ""),
+                notes=rec.get("unavailability_raw", "") or rec.get("dates_raw", ""),
+                unavailable_dates=list(rec.get("unavailable_intervals", [])),
+                preferred_dates=list(rec.get("preferred_intervals", [])),
             )
             self.proposals.append(item)
             pid += 1

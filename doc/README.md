@@ -42,6 +42,7 @@ To navigate the system, technical documentation is divided into the following gu
 * **`excel_integration.py`**:
   * Ingestion and export pipeline for Microsoft Excel `.xlsx` spreadsheets.
   * Dynamically extracts proposal metadata from `Experimental Stack 2026` sheet.
+  * Parses structured `Unavailability` and `Preferred dates` columns supporting single days (`12/12/2026`), same-month intervals (`12-18/12/2026`), and cross-month intervals.
   * Exports schedules with automatic timestamped backups (`*.backup_<timestamp>`).
 * **`domain.py`**:
   * Core domain models (`Timeslot`, `Instrument`, `Beamtime`, `Availability`, `TimeTable`, `ScheduleResult`).
@@ -56,5 +57,5 @@ To navigate the system, technical documentation is divided into the following gu
 * **`tests/`**:
   * `test_constraints.py`: Unit and acceptance tests for all mathematical constraints and objectives.
   * `test_characterisation.py`: Benchmark characterisation tests asserting 0 invariant violations across all 5 cycles.
-  * `test_excel_integration.py`: Tests for dynamic Excel proposal extraction and backup generation.
+  * `test_excel_integration.py`: Tests for dynamic Excel proposal extraction, date-interval parsing, and backup generation.
   * `test_gui.py`: Automated headless tests for PyQt desktop components and offscreen calendar rendering.
